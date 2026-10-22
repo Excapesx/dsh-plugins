@@ -1,0 +1,8 @@
+# dsh-balance-effort 的 bundle 层：把本包作为一行挂进宿主组合。
+# 行被挂上后，@deepseek-ai/dsh-client-modules 会扫描这一行的 package.json，
+# 发现 dsh.client.platform === "web" 以及 exports["./client"]，于是把
+# lib/client.js 作为浏览器模块编进页面模块图。
+- insert:
+    - id: dsh-balance-effort
+      name: dsh-balance-effort
+      config: {}

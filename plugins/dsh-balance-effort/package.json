@@ -1,0 +1,27 @@
+{
+  "name": "dsh-balance-effort",
+  "version": "0.1.0",
+  "private": true,
+  "description": "DeepSeek 账户余额徽标（会话标题栏）与推理等级滑块（输入框右侧）——本地持久插件",
+  "type": "module",
+  "main": "./lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json"
+  },
+  "license": "MIT",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-model-selection",
+        "@deepseek-ai/dsh-client-ui-renderer"
+      ]
+    }
+  }
+}
