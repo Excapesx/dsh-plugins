@@ -1,51 +1,55 @@
-# dsh-plugins
+<div align="center">
 
-两个给 **DeepSeek Harness（DSH）** 用的本地插件。装上之后：
+# DSH Plugins
 
-- 会话标题栏右上角多一个余额徽标 —— `● ¥18.69`，点一下立刻刷新；
-- 输入框右侧多一枚「推理等级」胶囊 —— 拖滑块调思考强度，档位跟着当前模型走；
-- 左栏底部多一个「手机访问」按钮 —— 一键让手机在同一局域网里打开 DSH，手机端不用登录。
+**Two local plugins for DeepSeek Harness (DSH): a balance and reasoning-effort control, and one-click mobile access over your LAN.**
 
-| 插件 | 你会看到 | 做什么 |
-| --- | --- | --- |
-| [`dsh-balance-effort`](plugins/dsh-balance-effort) | 标题栏 `● ¥xx.xx` · 输入框右侧 `⚡ 高 ⌄` | 余额徽标（Host 直连 DeepSeek 余额接口，不把 Key 送到浏览器）+ 推理等级滑块 |
-| [`dsh-mobile-access`](plugins/dsh-mobile-access) | 左栏「手机访问」 | 内嵌反向代理，手机免登录打开 DSH 界面 |
+![Platform](https://img.shields.io/badge/Host-DeepSeek%20Harness-4D6BFE?style=flat-square)
+![JavaScript](https://img.shields.io/badge/JavaScript-Vanilla%20ESM-F7DF1E?style=flat-square&logo=javascript&logoColor=black)
+![Dependencies](https://img.shields.io/badge/Dependencies-none-555555?style=flat-square)
+![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)
 
-两个包都是**纯本地插件**：没有构建步骤、没有第三方依赖，只有 `lib/index.js`（Host 半）和 `lib/client.js`（浏览器半）两份源码，直接就是本机正在跑的版本。
-
-> ⚠️ `dsh-mobile-access` 会把本机 DSH 的完整控制权开给端口上任何设备（等于本机代码执行，且不需要登录）。只在可信局域网里开，用完随手关掉 —— 详见[安全说明](#安全说明)。
+</div>
 
 ---
 
-## 安装
+Both plugins are pure local packages with no build step and no third-party dependencies. Each contains two source files: `lib/index.js` for the host process and `lib/client.js` for the browser UI. The code in this repository is the same code running on the author's machine.
 
-两个插件装法完全一样，以 `dsh-balance-effort` 为例（把名字换成 `dsh-mobile-access` 即是另一个）。
+| Plugin | What appears in DSH | What it does |
+| --- | --- | --- |
+| [`dsh-balance-effort`](plugins/dsh-balance-effort) | Balance badge in the session title bar; reasoning-effort pill beside the composer | Reads the account balance through the host process without exposing the API key to the browser, and provides a reasoning-effort slider driven by the current model catalog. |
+| [`dsh-mobile-access`](plugins/dsh-mobile-access) | **Mobile Access** entry at the bottom of the sidebar | Starts an embedded reverse proxy so a phone on the same LAN can open the DSH web UI without logging in. |
 
-### 1. 放源码
+> **Warning:** While `dsh-mobile-access` is running, any device that can reach the proxy port has full control over your local DSH instance, equivalent to local code execution and without authentication. Enable it only on a trusted local network and turn it off when finished. See [Security](#security).
+
+## Installation
+
+Both plugins are installed in the same way. The example below uses `dsh-balance-effort`; replace the name with `dsh-mobile-access` for the other plugin.
+
+### 1. Copy the plugin source
 
 ```powershell
-# 把仓库里的插件目录整个拷到 DSH 的本地插件目录
 Copy-Item -Recurse .\plugins\dsh-balance-effort "$env:USERPROFILE\.dsh\plugins\dsh-balance-effort"
 ```
 
-目标路径是 `%USERPROFILE%\.dsh\plugins\<包名>`，里面应该直接就是 `package.json` / `cordis.patch.yml` / `lib/`。
+The target directory must be `%USERPROFILE%\.dsh\plugins\<package-name>` and contain `package.json`, `cordis.patch.yml`, and `lib/` directly.
 
-### 2. 挂进 profile
+### 2. Register it in your profile
 
-DSH 按 **profile** 组合插件，改 `%USERPROFILE%\.dsh\profiles\<profile>\package.json`（`<profile>` 通常是 `desktop` 或 `web`）两处：
+DSH composes plugins through profiles. Edit `%USERPROFILE%\.dsh\profiles\<profile>\package.json` (usually `desktop` or `web`) in two places:
 
 ```jsonc
 {
   "dependencies": {
-    // ① 加一条 link 依赖，指向你刚放的目录（注意用正斜杠）
-    "dsh-balance-effort": "link:C:/Users/你的用户名/.dsh/plugins/dsh-balance-effort"
+    // 1. Add a link dependency pointing to the copied directory (use forward slashes)
+    "dsh-balance-effort": "link:C:/Users/<your-name>/.dsh/plugins/dsh-balance-effort"
   },
   "dsh": {
     "profile": {
       "bundles": [
         "@deepseek-ai/dsh-base",
         "@deepseek-ai/dsh-web-app",
-        // ② 把包名追加进 bundles，它才会被真的加载
+        // 2. Append the package name so the plugin is actually loaded
         "dsh-balance-effort"
       ]
     }
@@ -53,102 +57,95 @@ DSH 按 **profile** 组合插件，改 `%USERPROFILE%\.dsh\profiles\<profile>\pa
 }
 ```
 
-### 3. 重启 DSH
+### 3. Restart DSH
 
-重启后 DSH 会按 `link:` 依赖在 `profiles/<profile>/node_modules/` 里建好链接，并把 `lib/client.js` 编进页面模块图。重启完直接看界面：
+On restart, DSH creates the link under `profiles/<profile>/node_modules/` and bundles `lib/client.js` into the page module graph.
 
-- 余额徽标在会话标题栏右侧（跟 `...` 同一行）；
-- 推理等级胶囊在输入框右边；
-- 「手机访问」在左栏底部、设置按钮旁边。
+- **Balance badge:** right side of the session title bar, on the same row as the overflow menu.
+- **Reasoning-effort pill:** right side of the composer.
+- **Mobile Access:** bottom of the left sidebar, next to Settings.
 
-这两个插件互不依赖，可以只装其中一个。
+The plugins are independent; install either one or both.
 
-### 排查：装完没反应
+### Troubleshooting
 
-1. **包名对不上。** `bundles` 里的名字、`dependencies` 的键、`package.json` 的 `name`、`cordis.patch.yml` 里的 `id`/`name`，四处必须完全一致。
-2. **`link:` 路径写错。** Windows 路径照样用正斜杠；写错的话 `node_modules` 里不会出现链接。
-3. **没重启。** Host 半（`lib/index.js`）注册路由发生在启动时，改完必须重启 DSH。
-4. **浏览器半加载失败。** `lib/client.js` 顶层是 `window.__ModuleLoader__.load({ id, ... })`，`id` 必须等于包名；改包名时别漏了它。
-5. 想看 Host 半的日志：插件里用的是 `ctx.logger.info`，正常启动会各打印一行 `serving ...` / `ready ...`。
+1. **Nothing happens after restart:** The package name must match in four places: the `bundles` entry, the `dependencies` key, `package.json`'s `name`, and `id`/`name` in `cordis.patch.yml`.
+2. **Invalid `link:` path:** Use forward slashes even on Windows. If the path is wrong, no link appears in `node_modules`.
+3. **Host side not reloaded:** Routes in `lib/index.js` are registered at startup, so DSH must be restarted after changes.
+4. **Browser side fails to load:** `lib/client.js` calls `window.__ModuleLoader__.load({ id, ... })`; `id` must equal the package name.
+5. **Logs:** The host side logs with `ctx.logger.info` and prints one `serving ...` or `ready ...` line during startup.
 
----
+## Plugin Reference
 
-## 1. dsh-balance-effort
+### `dsh-balance-effort`
 
-余额 + 推理等级，一个包两个控件。
+One package that adds two controls.
 
-### 余额徽标
+#### Balance badge
 
-- **每 60 秒**自动刷新；点一下立刻强制刷新（`?force=1` 绕过缓存）；请求失败 5 秒后自动重试一次。
-- 颜色即状态：🟢 正常 · 🟡 余额低于 ¥10 · 🔴 接口报错或 `is_available: false` · 脉冲 = 加载中。
-- 悬停出明细：总余额、赠金 / 充值、更新时间。
-- 没配 Key 时显示「未配置」，不会满屏报错。
+- Refreshes automatically every 60 seconds; clicking forces an immediate refresh with `?force=1`.
+- Failed requests are retried once after 5 seconds.
+- Color reflects state: green for normal, amber when the balance is below ¥10, red when the API errors or returns `is_available: false`, and a pulsing state while loading.
+- Hovering shows total balance, granted and topped-up amounts, and the update time.
+- Shows "Not configured" when no API key is set instead of spamming errors.
 
-**Host 半**在 DSH 自己的 webServer 上挂一条只读路由：
+The host registers a read-only route on DSH's own web server:
 
-```
+```text
 GET /dsh-balance/balance[?force=1]
 → { phase, total, granted, toppedUp, currency, isAvailable, updatedLabel, source }
 ```
 
-流程是：`ctx.credentials.resolve('DEEPSEEK_API_KEY')` 拿到 Key → 服务端请求 `https://api.deepseek.com/user/balance` → 只把**数字**回给浏览器。安全口径在代码注释里写死了：只接受 GET、不接受任何入参（没法当 SSRF 跳板）、响应 `no-store`、永不回显 Key。5 秒内的重复请求合并成一次，单次请求 20 秒硬超时。
+The host resolves `DEEPSEEK_API_KEY` through `ctx.credentials.resolve`, requests `https://api.deepseek.com/user/balance` server-side, and returns only numbers to the browser. The route accepts GET only, takes no user input (so it cannot be used as an SSRF pivot), responds with `no-store`, and never echoes the key. Duplicate requests within 5 seconds are coalesced, and each upstream request has a 20-second timeout.
 
-### 推理等级滑块
+#### Reasoning-effort slider
 
-- 胶囊上写着当前档位（低 / 中 / 高 …，取模型目录里的 `name`），点开是滑轨面板。
-- 拖动、点轨道、方向键都能改；改动立刻通过 `modelDirectories.select()` 写回会话，左上角按钮恢复模型默认档位。
-- **档位不是写死的**，来自模型目录里 `reasoning.efforts`；换模型时胶囊跟着变。
-- 拿不到档位时不会静默消失，而是渲染一枚灰胶囊并写明断点原因 —— `无服务` / `无目录` / `加载中` / `无选择` / `未收录` / `无档位`。这是刻意的：注册成功却看不见属于最难查的哑失败。
+- The pill displays the active effort level from the model catalog's `name`.
+- Drag, click the track, or use arrow keys to change it; changes are written back to the session through `modelDirectories.select()`. A reset button restores the model's default effort.
+- Levels are not hard-coded: they come from `reasoning.efforts` in the model catalog and update when the model changes.
+- If levels are unavailable, the plugin still renders a disabled pill explaining why (`no service`, `no catalog`, `loading`, `no selection`, `not listed`, `no levels`) instead of silently disappearing.
 
----
+### `dsh-mobile-access`
 
-## 2. dsh-mobile-access
+Lets a phone reach a DSH Web GUI that listens only on `127.0.0.1`, with an on-screen toggle.
 
-让手机访问只监听 `127.0.0.1` 的 DSH Web GUI，全程在界面里开关。
+**Usage:** Open **Mobile Access** at the bottom of the sidebar, turn it on, and pick one of the listed LAN addresses. Connect the phone to the same Wi-Fi network and open that address in a browser. No token or pairing is required.
 
-**用法**：左栏底部「手机访问」→ 点开 → 开启 → 面板列出本机所有局域网地址（带网卡名、可复制）→ 手机连同一个 WiFi，浏览器打开任意一条即可，不用输 token、不用配对。
+**How it works:**
 
-**为什么能免登录**：DSH 的 `/api` 信任围栏只认环回或已 trusted 的 authority，并且用 `authority` 绑定的签名 cookie 认浏览器。插件做两件事：
+1. An embedded HTTP reverse proxy listens on `0.0.0.0:3081` and forwards to `127.0.0.1:<dsh-port>`, rewriting `Host` and `Origin` to the loopback authority so DSH's trust fence accepts the request without configuration changes or `--trusted-host`.
+2. The proxy signs a browser session cookie on the fly using the local `client-connection/browser-session` secret and injects it into forwarded requests.
 
-1. 内嵌一个 http 反向代理，监听 `0.0.0.0:3081` → 转发到 `127.0.0.1:<DSH 真实端口>`，把每个请求的 `Host` / `Origin` 重写成环回 authority，围栏自然放行（不用改 DSH 配置，也不用 `--trusted-host`）；
-2. 用本机凭据 `client-connection/browser-session` 里的密钥**现场签发**一张 cookie 注入每个转发请求，所以手机侧不需要任何凭据。
+Both plain HTTP and WebSocket upgrades (`/api/remote.mux`) are supported.
 
-普通 HTTP 和 WebSocket 升级（`/api/remote.mux` 流式通道）都支持，否则手机上会一直转圈。
+**Control plane** (same-origin browser calls only):
 
-**控制面**（挂在 DSH 自己的 webServer 上，只有同源浏览器会调）：
-
-```
+```text
 GET  /dsh-mobile-access/state   → { running, dshPort, proxyPort, urls: [{ ifName, address, url }], error }
 POST /dsh-mobile-access/start
 POST /dsh-mobile-access/stop
 ```
 
-**几个实现细节**：
+- Does not start automatically; it must be enabled explicitly in the UI. The listener stops when the plugin is disabled or removed, or when DSH exits.
+- The proxy port defaults to `3081`; if it is in use, `start` returns HTTP 500 and the error is shown in the panel.
+- Link-local addresses such as `169.254.x.x` are filtered out because phones cannot reach them.
 
-- 默认**不自动启动**，必须你在界面上显式点开；插件被禁用/卸载、DSH 退出时监听器跟着关。
-- 代理端口默认 `3081`；被占用时 `start` 会返回 500 并把错误显示在面板上。
-- 会滤掉 `169.254.x.x` 这类链路本地地址（网卡没拿到 DHCP 时出现的占位地址，手机连不上）。
+## Security
 
----
+- **`dsh-balance-effort`:** The browser receives balance numbers only. The API key stays inside the host process; the route is read-only and accepts no parameters.
+- **`dsh-mobile-access`:** While enabled, any device that can reach the port has full control over the local DSH instance (equivalent to local code execution) without authentication. The warning shown in the panel is permanent.
+  - Enable it only on networks you trust (home network or your own hotspot).
+  - Do not enable it on public Wi-Fi, corporate networks, or when the port is exposed to the internet.
+  - Turn off Mobile Access explicitly instead of closing the browser tab.
 
-## 安全说明
+## Uninstall
 
-- `dsh-balance-effort`：浏览器半只拿得到余额数字。Key 全程留在 Host 进程里，路由无入参、只读。
-- `dsh-mobile-access`：**开启期间，任何能访问该端口的设备都拥有对本机 DSH 的完全控制权**（等价于本机代码执行），而且不需要登录。面板上这句警告是常驻的，不是装饰。
-  - 只在你能信任的局域网里开（家里 / 自己的热点）；
-  - 别在公共 WiFi、公司网络、或者端口被映射到公网的情况下开；
-  - 用完点「关闭手机访问」，不要靠关浏览器标签页。
+1. Remove the package name from `bundles` and the `link:` entry from `dependencies` in your profile's `package.json`.
+2. Delete `%USERPROFILE%\.dsh\plugins\<package-name>`.
+3. Restart DSH.
 
----
+Injected styles and listeners are cleaned up with the plugin effect; nothing is left behind.
 
-## 卸载
+## License
 
-1. 从 profile 的 `bundles` 里删掉包名，从 `dependencies` 里删掉那条 `link:`；
-2. 删掉 `%USERPROFILE%\.dsh\plugins\<包名>`；
-3. 重启 DSH。
-
-浏览器端注入的样式标签和监听器都跟着 effect 一起回收，不会残留。
-
-## 许可
-
-MIT —— 见 [LICENSE](LICENSE)。
+MIT — see [LICENSE](LICENSE).
